@@ -21,7 +21,7 @@
 ### General Information
 - [About the Project](#about-the-project)
 - [Key Features](#key-features)
-- [How It Works](#how-it-works)
+- [How it Works](#how-it-works)
 - [Motivation](#motivation)
 
 ### Technical Deep Dive
@@ -60,20 +60,19 @@ These operations are strictly separated. Users can repair archive integrity, app
 - **Original engine bug fixes**: Corrects the sound effects volume clamp in `DIGIT.EXE` and the world and substage completion bitfield calculation in `MAIN.EXE`, allowing the game to reach 99% completion.
 - **Pre-write safety checks**: Verifies that expected original bytes are still present at the target offsets before modifying a file. If the file has been changed externally, the operation is aborted without writing.
 - **Automated full backups**: Creates a complete backup under `DigItPatcher_Backup/` before modifying any file, including a detailed text log and a restore function.
-- **Patch identification**: Applying the game bug fixes adds a patch screen to the game's Credits and a version identifier below the main menu copyright line. These markers are added automatically to distinguish patched versions from the original game.
+- **Patch identification**: Applying the game bug fixes adds a patch screen to the game's Credits and a version identifier below the main menu copyright line. These markers distinguish patched versions from the original game.
 - **Clean repair mode**: Repairs archive damage without adding patch information, producing files that are byte-identical to the corresponding original clean files.
-- **Offline execution**: Operates entirely locally with no network connections, telemetry, or external configuration files.
+- **Offline execution**: Executes locally with no network connections, telemetry, or external configuration files.
 
 ---
 
-## How It Works
+## How it Works
 
-1. **Select the game folder**: The application detects the game automatically if placed in the game folder; otherwise, select `Browse...`. Valid folders contain `.XRS` archives or a nested `DIGIT/` folder.
-2. **Automated scan**: Identifies the specific game release by file hashes and checks whether the game bug fixes have already been applied.
-3. **Review diagnostics**: The interface reports file integrity, identifies repairable damage, and displays the status of the available bug fixes.
-4. **Select operations**: Choose whether to repair archive damage, apply the game bug fixes, or perform both. Archive repair is available only when repairable damage is detected.
-5. **Apply changes**: Creates a backup and applies the selected operations. When bug fixes are applied, the corresponding patch information is also added to the game.
-6. **Restore if needed**: Selecting `Restore Backup` overwrites the game folder with the original files from the backup directory.
+1. **Select the game folder**: Place the executable in the game folder for automatic detection, or select `Browse...`. Valid folders contain `.XRS` archives or a nested `DIGIT/` folder.
+2. **Review diagnostics**: Inspect the scan results reporting the detected release, file integrity, repairable damage, and the status of available bug fixes.
+3. **Select operations**: Choose whether to repair archive damage, apply the game bug fixes, or perform both. Archive repair is available only when repairable damage is detected.
+4. **Apply changes**: Run the selected operations. A full backup is created beforehand, and patch notices are added when bug fixes are applied.
+5. **Restore if needed**: Select `Restore Backup` to overwrite the game folder with the original files from the backup directory.
 
 ### In-Game Patch Notices
 
@@ -119,7 +118,7 @@ Download packages are available on the [Releases](https://github.com/Devilquest/
 | Package | Description |
 | :--- | :--- |
 | `DigItPatcher-Standalone.exe` | Self-contained single-file executable. Requires no pre-installed runtime. |
-| `DigItPatcher.exe` | Lightweight single-file executable. Requires .NET 10 Desktop Runtime. |
+| `DigItPatcher.exe` | Framework-dependent single-file executable. Requires .NET 10 Desktop Runtime. |
 | `DigItPatcher-win-x64.zip` | Portable archive with loose binaries. Requires .NET 10 Desktop Runtime. |
 
 Because the executables are not signed with a commercial certificate, Windows SmartScreen may display a warning on first launch. Click **More info**, then **Run anyway**. SHA-256 checksums are provided on the Releases page to verify package integrity.
@@ -143,7 +142,7 @@ Because the executables are not signed with a commercial certificate, Windows Sm
 
 ### Troubleshooting
 
-- **"This folder does not hold a copy of the game"**: The application searches for `.XRS` archives in the selected folder and immediately within a nested `DIGIT/` subfolder.
+- **"This folder does not hold a copy of the game"**: The application searches for `.XRS` archives in the selected folder and within a nested `DIGIT/` subfolder.
 - **"Could not be opened for writing"**: Ensure the game directory is writable and that the files are not locked by another application.
 - **Fix status displays "Unexpected bytes"**: The bytes at the target executable offsets do not match the expected values for that fix. The executable may have been modified or may not match a supported clean release.
 - **Fix status displays "Not available for this release"**: The fix has not been mapped for this specific game release or compilation, such as shareware builds with different code offsets.
@@ -190,7 +189,7 @@ clampMax: AX = 0x20           ; 32, full volume
 store: [0x4262] = AX
 ```
 
-When `uiSfx` is 0 (`Off`), it clamps to 1; right-shifting 1 by 3 bits yields 0. The conditional jump at `0x2C64` tests for 0 and jumps directly to `clampMax`, storing 32 (full scale). Settings 1 through 10 produce non-zero shifted values and are stored correctly.
+When `uiSfx` is 0 (`Off`), it clamps to 1; right-shifting 1 by 3 bits yields 0. The conditional jump at `0x2C64` tests for 0 and jumps to `clampMax`, storing 32 (full scale). Settings 1 through 10 produce non-zero shifted values and are stored correctly.
 
 `[0x4262]` scales the mixer's volume lookup tables:
 
@@ -204,7 +203,7 @@ A stored value of 0 zeroes the lookup tables, producing true silence.
 | :--- | :--- | :--- |
 | Jump instruction | `74 05` (`jz clampMax`) | `90 90` (`nop; nop`) |
 
-With this patch, `AX = 0` falls through to the storage routine, zeroing the mixer tables and muting sound effects completely without audio clicks.
+With this patch, `AX = 0` falls through to the storage routine, zeroing the mixer tables and muting sound effects without audio clicks.
 
 ### The Completion Percentage Stops at 42%
 
@@ -282,7 +281,7 @@ Certain CD-ROM distributions of the game contain corrupted data:
 - **`DIGIT1.XRS` Lost Sectors**: 24 KB of physical CD sectors replaced by noise.
 - **`DIGIT0.XRS` Shareware Duplicate Sectors**: 34 KB of CD sectors overwritten by copies of adjacent sectors.
 
-Because the original data is destroyed and not present elsewhere in the file, these archives cannot be reconstructed algorithmically. Dig It! Patcher detects and reports these conditions clearly without altering the files.
+Because the original data is destroyed and not present elsewhere in the file, these archives cannot be reconstructed algorithmically. Dig It! Patcher detects and reports these conditions without altering the files.
 
 ---
 
@@ -300,7 +299,9 @@ Because the original data is destroyed and not present elsewhere in the file, th
 
 ### Core Separation
 
-`DigItPatcher.Core` contains zero UI dependencies. File inspection, checksum verification, archive reconstruction, and binary patching are implemented entirely in the Core layer.
+`DigItPatcher.Core` contains no UI dependencies; file inspection, checksum verification, archive reconstruction, and binary patching reside in the Core layer.
+
+### Project Structure
 
 ```text
 .
@@ -362,13 +363,13 @@ Future roadmap considerations:
 
 ### [1.0.0]
 - **Added**: Initial release.
-  - SHA-256 release identification across ten core game files.
-  - Repair for `DIGIT2.XRS` displaced byte span damage.
-  - Bug fix for the sound effects volume mute defect in `DIGIT.EXE`.
-  - Bug fix for the 42% completion ceiling defect in `MAIN.EXE`.
-  - Automated full backup and restoration.
-  - In-game patch notes slab on the Credits and a version identifier below the main menu copyright line.
-  - Diagnostic reporting for non-repairable archive damage.
+  - **Release fingerprinting**: SHA-256 identification across the ten core game files.
+  - **Algorithmic archive repair**: Displaced byte span reconstruction for `DIGIT2.XRS`.
+  - **Sound effects mute fix**: Patch for the zero-volume clamping defect in `DIGIT.EXE`.
+  - **Completion ceiling fix**: Patch for the 42% completion bitfield defect in `MAIN.EXE`.
+  - **Automated full backups**: Pre-write backup creation with log output and restore support.
+  - **Patch identification**: In-game Credits patch notes slab and main menu version identifier.
+  - **Unrepairable damage diagnostics**: Detection and reporting for non-repairable archive corruption.
 
 ---
 
@@ -376,7 +377,7 @@ Future roadmap considerations:
 
 This project is licensed under the [MIT License](LICENSE).
 
-Copyright (c) 2026 Devilquest.
+Copyright &copy; 2026 Devilquest.
 
 ---
 
