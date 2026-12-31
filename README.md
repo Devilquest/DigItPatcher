@@ -4,7 +4,7 @@
 
 **Repairs a damaged copy of Dig It!, fixes bugs in the original version, and applies optional mods.**
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](#changelog)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](#changelog)
 [![License: MIT](https://img.shields.io/badge/License-MIT-f59e0b.svg)](LICENSE)
 [![Download](https://img.shields.io/badge/Download-Releases-10b981.svg)](https://github.com/Devilquest/DigItPatcher/releases/latest)
 ![Platform](https://img.shields.io/badge/platform-Windows-0078d4.svg)
@@ -354,9 +354,9 @@ Optional mods are opt-in additions kept separate from the bug-fix set, which rem
 
 ## Roadmap
 
-Version 1.0.0 provides complete support for release identification, archive repair, executable patching, automated backups, and in-game patch identification.
+Version 1.1.0 provides release identification, archive repair, executable bug fixes, optional mods, automated backups, and in-game patch identification.
 
-Future roadmap considerations:
+Implemented roadmap milestones:
 
 - [x] **Optional mods**: Support for opt-in mods kept separate from historical bug fixes, starting with **Final Completion**.
 
@@ -379,6 +379,15 @@ Future roadmap considerations:
 ---
 
 ## Changelog
+
+### [1.1.0]
+- **Added**: Optional mods framework and first optional mod.
+  - **Mods section**: Opt-in mod selection in the main window, kept separate from the bug-fix set with dependency gating and per-mod explanations.
+  - **Final Completion mod**: Adds an ending completion summary screen, records final boss defeat with a 100% auto-save at the Underworld entrance cave, and enables the completed boss-door signpost.
+  - **In-game mod notices**: Appends a `Mods` slab to the Credits screen and lists active mod names on the main menu version line.
+- **Changed**: Interface state consistency and toolset metadata.
+  - **Section dimming alignment**: Aligns information icons and status labels with section dimming during operations and when items are unavailable.
+  - **Toolset description**: Updates the `Dig It! Toolset` summary for Dig It! Patcher to reflect optional mod support.
 
 ### [1.0.0]
 - **Added**: Initial release.
