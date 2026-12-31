@@ -1,13 +1,16 @@
 using DigItPatcher.Core.Fixes;
+using DigItPatcher.Core.Install;
+using DigItPatcher.Core.Mods;
 using DigItPatcher.Core.Patching;
 using DigItPatcher.Core.Repairs;
 
 namespace DigItPatcher.Tests;
 
-/// <summary>Tests covering how a scan and the fixes checkbox become the operations and files a run needs.</summary>
+/// <summary>Tests covering how a scan and the checkboxes become the operations and files a run needs.</summary>
 public class PatchPlanTests
 {
     private static FixScan Scan(IFix fix, FixOutcome outcome) => new(fix, FixState.Original, outcome);
+    private static ModScan Scan(IMod mod, ModOutcome outcome) => new(mod, ModState.Original, outcome);
 
     [Fact]
     public void NotCheckingFixesProducesAnEmptyPlan()
@@ -66,6 +69,48 @@ public class PatchPlanTests
         Assert.Contains("DIGIT0.XRS", plan.FilesToBackup);
         Assert.Contains("MAIN.EXE", plan.FilesToBackup);
     }
+
+    [Fact]
+    public void AModRequiringBugFixesIsExcludedWhenBugFixesAreNeitherAppliedNorChecked()
+    {
+        var mod = new NamedTargetMod("FinalCompletion", requiresBugFixes: true);
+        var scan = new ScanResult("C:\\Game", [], [],
+            [Scan(new NamedTargetFix("MAIN.EXE"), FixOutcome.NotApplied)], null,
+            [Scan(mod, ModOutcome.NotApplied)]);
+
+        var plan = PatchPlan.From(scan, applyRepairs: false, applyFixes: false, selectedModIds: [mod.Id]);
+
+        Assert.Empty(plan.Mods);
+        Assert.True(plan.IsEmpty);
+    }
+
+    [Fact]
+    public void AModRequiringBugFixesIsIncludedWhenBugFixesAreCheckedInTheSameRun()
+    {
+        var mod = new NamedTargetMod("FinalCompletion", requiresBugFixes: true);
+        var scan = new ScanResult("C:\\Game", [], [],
+            [Scan(new NamedTargetFix("MAIN.EXE"), FixOutcome.NotApplied)], null,
+            [Scan(mod, ModOutcome.NotApplied)]);
+
+        var plan = PatchPlan.From(scan, applyRepairs: false, applyFixes: true, selectedModIds: [mod.Id]);
+
+        Assert.Equal([mod], plan.Mods);
+    }
+
+    [Fact]
+    public void AModRequiringBugFixesIsIncludedWhenBugFixesAreAlreadyFixedOnDisk()
+    {
+        var mod = new NamedTargetMod("FinalCompletion", requiresBugFixes: true);
+        var scan = new ScanResult("C:\\Game", [], [],
+            [Scan(new NamedTargetFix("MAIN.EXE"), FixOutcome.AlreadyFixed)], null,
+            [Scan(mod, ModOutcome.NotApplied)]);
+
+        var plan = PatchPlan.From(scan, applyRepairs: false, applyFixes: false, selectedModIds: [mod.Id]);
+
+        Assert.Equal([mod], plan.Mods);
+        Assert.Contains("DIGIT0.XRS", plan.FilesToBackup);
+        Assert.Contains("MAIN.EXE", plan.FilesToBackup);
+    }
 }
 
 /// <summary>A fix whose only load-bearing property is which file it targets.</summary>
@@ -90,4 +135,19 @@ internal sealed class NamedTargetFix(string targetFile) : IFix
     public void Apply(Stream stream) => stream.WriteByte(1);
 
     public void Revert(Stream stream) => stream.WriteByte(0);
+}
+
+internal sealed class NamedTargetMod(string id, bool requiresBugFixes) : IMod
+{
+    public string Id => id;
+
+    public string TargetFile => "MAIN.EXE";
+
+    public bool RequiresBugFixes => requiresBugFixes;
+
+    public IReadOnlyList<string> DerivedFor => ["full"];
+
+    public ModState GetState(GameInstall install) => ModState.Original;
+
+    public void Apply(GameInstall install) { }
 }

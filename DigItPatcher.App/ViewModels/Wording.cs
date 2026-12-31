@@ -1,3 +1,4 @@
+using DigItPatcher.Core.Mods;
 using DigItPatcher.Core.Patching;
 using DigItPatcher.Core.Repairs;
 
@@ -12,6 +13,7 @@ internal static class Wording
         var release = scan.Build is null ? "Unknown release" : scan.Build.Name;
 
         if (scan.Damaged.Count > 0) return $"{release}. {Names(scan.Damaged.Select(file => file.Name))} {(scan.Damaged.Count == 1 ? "is" : "are")} damaged.";
+        if (scan.AlreadyFixed && scan.AnyModApplied) return $"{release}. Bug fixes and mods are applied.";
         if (scan.AlreadyFixed) return $"{release}. The files match the verified version and all patches are applied.";
         if (scan.Unrecognized.Count > 0) return $"{release}. {Count(scan.Unrecognized.Count, "file")} could not be identified.";
 
@@ -87,11 +89,14 @@ internal static class Wording
     /// <summary>What a run is about to do, named before it starts because the repair's search is not a quick one.</summary>
     internal static string ApplyingLine(PatchPlan plan)
     {
-        if (plan.Repairs.Count == 0) return "Applying fixes...";
+        var actions = new List<string>();
+        if (plan.Repairs.Count > 0) actions.Add($"rebuilding {Names(plan.Repairs.Select(repair => repair.FileName))}");
+        if (plan.Fixes.Count > 0) actions.Add("applying fixes");
+        if (plan.Mods.Count > 0) actions.Add(plan.Mods.Count == 1 ? "applying mod" : "applying mods");
 
-        return plan.Fixes.Count == 0
-            ? $"Rebuilding {Names(plan.Repairs.Select(repair => repair.FileName))}..."
-            : $"Rebuilding {Names(plan.Repairs.Select(repair => repair.FileName))} and applying fixes...";
+        if (actions.Count == 0) return "Applying...";
+        string joined = Names(actions);
+        return char.ToUpperInvariant(joined[0]) + joined[1..] + "...";
     }
 
     /// <summary>What a run produced, since the window only ever shows a state it read back off the files.</summary>
@@ -119,6 +124,12 @@ internal static class Wording
             yield return new LogEntry(LogLevel.Success, $"{Names(result.Written)} {(result.Written.Count == 1 ? "was" : "were")} patched.");
         }
 
+        if (result.ModsApplied.Count > 0)
+        {
+            var modNames = result.ModsApplied.Select(id => ModText.For(id).Name);
+            yield return new LogEntry(LogLevel.Success, $"{Names(modNames)} {(result.ModsApplied.Count == 1 ? "mod was" : "mods were")} applied.");
+        }
+
         if (result.Repaired.Count == 0 && result.Written.Count == 0 && result.Unrepaired.Count == 0)
         {
             yield return new LogEntry(LogLevel.Info, "Nothing needed to be written.");
@@ -126,7 +137,10 @@ internal static class Wording
 
         if (result.SlabWritten)
         {
-            yield return new LogEntry(LogLevel.Success, "The in-game Credits screen now lists what was fixed.");
+            string slabMsg = result.ModsApplied.Count > 0
+                ? "The in-game Credits screen now lists the applied fixes and mods."
+                : "The in-game Credits screen now lists what was fixed.";
+            yield return new LogEntry(LogLevel.Success, slabMsg);
         }
         else if (result.SlabRefusalReason is not null)
         {
@@ -152,6 +166,7 @@ internal static class Wording
     private static string DiscrepancyLine(Discrepancy discrepancy) => discrepancy.Kind switch
     {
         DiscrepancyKind.FixNotReadBack => $"{discrepancy.FileName} was patched, but reading it back does not show the change.",
+        DiscrepancyKind.ModNotReadBack => $"{discrepancy.FileName} was modified for a mod, but reading it back does not show the change.",
         DiscrepancyKind.RepairNotReadBack => $"{discrepancy.FileName} was restored, but reading it back no longer matches the verified version.",
         DiscrepancyKind.ChangedWithoutWriting => $"{discrepancy.FileName} changed on disk during an operation that wrote nothing.",
         DiscrepancyKind.BackupMismatch => $"{discrepancy.FileName} does not match the backup it was just restored from.",

@@ -2,8 +2,8 @@ using DigItPatcher.Core.Formats;
 
 namespace DigItPatcher.Core.Slab;
 
-/// <summary>The slab's own words: the heading, the credit line and the author, already substituted.</summary>
-internal readonly record struct SlabWording(string Heading, string Credit, string Author);
+/// <summary>The slab's own words: the heading, the credit line, the author, and the mods heading, already substituted.</summary>
+internal readonly record struct SlabWording(string Heading, string Credit, string Author, string ModsHeading = "Mods");
 
 /// <summary>Paints the patch-notes layout onto a blank slab strip.</summary>
 internal static class SlabNotes
@@ -12,10 +12,10 @@ internal static class SlabNotes
     // from the top of that window rather than from the strip, so the same rows serve any slab.
     internal const int Step = 150;
 
-    internal const int TitleRow = 54, ListRow = 72, Leading = 14, CreditRow = 118, NameRow = 132;
+    internal const int TitleRow = 54, ListRow = 72, Leading = 14, ModGap = 6, CreditRow = 118, NameRow = 132;
     private const int SlabLeft = 38, SlabRight = 280;
 
-    private const byte White = 0, Red = 2, Green = 3, Amber = 5;
+    private const byte White = 0, Gray = 1, Red = 2, Green = 3, Amber = 5;
 
     // The near-black the outline uses. The engine outlines in index 0, which is the slab plane's
     // transparent key, so a baked copy has to name a real color instead.
@@ -44,6 +44,37 @@ internal static class SlabNotes
 
         font.DrawOutlinedCentered(strip, FrameCodec.Width, height, center, top + CreditRow, credit, GameFont.Ramp(Red), Outline);
         font.DrawOutlinedCentered(strip, FrameCodec.Width, height, center, top + NameRow, author, GameFont.BrightRamp(Green), Outline);
+    }
+
+    /// <summary>Paints the mods heading and each mod's name (white) and summary (gray) onto one slab, in place.</summary>
+    public static void PaintMods(
+        byte[] strip,
+        GameFont font,
+        int slab,
+        string heading,
+        IReadOnlyList<(string Name, string Summary)> mods)
+    {
+        int top = Step * (slab - 1);
+        int height = strip.Length / FrameCodec.Width;
+        int center = FrameCodec.Width / 2;
+
+        var title = CheckFits(font, heading);
+        var entries = mods.Select(mod => (Name: CheckFits(font, mod.Name), Summary: CheckFits(font, mod.Summary))).ToList();
+
+        font.DrawOutlinedCentered(strip, FrameCodec.Width, height, center, top + TitleRow, title, GameFont.BrightRamp(Amber), Outline);
+
+        int maxWidth = entries.Count == 0
+            ? 0
+            : entries.SelectMany(entry => new[] { entry.Name, entry.Summary }).Max(line => font.TextWidth(line));
+        int left = center - (maxWidth >> 1);
+
+        int y = top + ListRow;
+        foreach (var (name, summary) in entries)
+        {
+            font.DrawOutlined(strip, FrameCodec.Width, height, left, y, name, GameFont.Ramp(White), Outline);
+            font.DrawOutlined(strip, FrameCodec.Width, height, left, y + Leading, summary, GameFont.Ramp(Gray), Outline);
+            y += (Leading * 2) + ModGap;
+        }
     }
 
     private static byte[] CheckFits(GameFont font, string line)

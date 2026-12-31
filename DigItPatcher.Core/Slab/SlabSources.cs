@@ -87,7 +87,7 @@ internal sealed record SlabSources(
         int slabCountAt = layout.DGroup(SlabCountTable + (CreditsScreenIndex * 2));
         if (mainExe.Length < slabCountAt + 2) { reason = $"{ExeName} is too short to hold the credits screen's slab count"; return false; }
         int slabCount = mainExe[slabCountAt] | (mainExe[slabCountAt + 1] << 8);
-        if (slabCount is not (1 or 2)) { reason = $"its slab count reads {slabCount}, not 1 or 2"; return false; }
+        if (slabCount is not (1 or 2 or 3)) { reason = $"its slab count reads {slabCount}, not 1, 2, or 3"; return false; }
 
         var font = GameFont.Load(mainExe.AsSpan(layout.Seg3(GameFont.GlyphBlobSite), GameFont.GlyphBlobLength),
                                   mainExe.AsSpan(layout.Seg3(GameFont.XlatSite), GameFont.XlatLength));

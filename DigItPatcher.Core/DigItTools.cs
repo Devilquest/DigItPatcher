@@ -32,7 +32,7 @@ public static class DigItTools
             "Maps every Dig It! level in the browser, with layers, entity positions, and interactive navigation.",
             new Uri("https://devilquest.github.io/DigItAtlas/"), IsThisApp: false),
         new("Dig It! Patcher", "Windows application",
-            "Repairs a damaged copy of Dig It! and fixes bugs in the original version.",
+            "Repairs a damaged copy of Dig It!, fixes bugs in the original version, and applies optional mods.",
             new Uri("https://github.com/Devilquest/DigItPatcher"), IsThisApp: true),
     ];
 }

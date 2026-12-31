@@ -1,5 +1,6 @@
 using DigItPatcher.Core.Fixes;
 using DigItPatcher.Core.Install;
+using DigItPatcher.Core.Mods;
 using DigItPatcher.Core.Repairs;
 
 namespace DigItPatcher.Core.Patching;
@@ -37,14 +38,41 @@ public sealed record FixScan(IFix Fix, FixState State, FixOutcome Outcome)
     public bool IsKnown => Outcome is FixOutcome.NotApplied or FixOutcome.AlreadyFixed;
 }
 
-/// <summary>Everything one pass over an install read, which is what the window's two sections render.</summary>
+/// <summary>What a row of the mods list has to say about the copy.</summary>
+public enum ModOutcome
+{
+    /// <summary>The target holds the unmodified bytes and the mod has not been applied.</summary>
+    NotApplied,
+
+    /// <summary>The target already carries this mod.</summary>
+    AlreadyApplied,
+
+    /// <summary>A build we recognize and have not derived this mod for.</summary>
+    NotAvailable,
+
+    /// <summary>The target holds neither the original game nor this mod.</summary>
+    UnexpectedBytes,
+}
+
+/// <summary>What the scan read for one optional mod.</summary>
+public sealed record ModScan(IMod Mod, ModState State, ModOutcome Outcome)
+{
+    /// <summary>Whether the target reads as either unmodified or already carrying this mod.</summary>
+    public bool IsKnown => Outcome is ModOutcome.NotApplied or ModOutcome.AlreadyApplied;
+}
+
+/// <summary>Everything one pass over an install read, which is what the window's sections render.</summary>
 public sealed record ScanResult(
     string Folder,
     IReadOnlyList<FileScan> Files,
     IReadOnlyList<RepairFinding> Repairs,
     IReadOnlyList<FixScan> Fixes,
-    KnownBuild? Build)
+    KnownBuild? Build,
+    IReadOnlyList<ModScan>? Mods = null)
 {
+    /// <summary>Per-mod scan results for all registered optional mods.</summary>
+    public IReadOnlyList<ModScan> Mods { get; init; } = Mods ?? [];
+
     /// <summary>Whether anything in this copy is damage a repair is willing to attempt.</summary>
     public bool RepairsOffered => Repairs.Count > 0;
 
@@ -62,4 +90,7 @@ public sealed record ScanResult(
 
     /// <summary>Whether every site already reads the bytes this tool writes.</summary>
     public bool AlreadyFixed => Fixes.Count > 0 && Fixes.All(fix => fix.Outcome == FixOutcome.AlreadyFixed);
+
+    /// <summary>Whether at least one registered mod is already applied on disk.</summary>
+    public bool AnyModApplied => Mods.Any(mod => mod.Outcome == ModOutcome.AlreadyApplied);
 }

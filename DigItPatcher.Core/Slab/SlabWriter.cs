@@ -2,7 +2,7 @@ using DigItPatcher.Core.Formats;
 
 namespace DigItPatcher.Core.Slab;
 
-/// <summary>Writes a derived strip into the archive and marks the credits screen as carrying three slabs.</summary>
+/// <summary>Writes a derived credits strip into the archive and updates the credits screen's slab count.</summary>
 internal static class SlabWriter
 {
     private const string CreditsForeground = "SLB01F.MPF";
@@ -13,12 +13,11 @@ internal static class SlabWriter
     private const int SlabCountTable = 0x10;
     private const int CreditsScreenIndex = 1;
 
-    // 3 slabs, stored as slabs - 1.
-    private const int ThreeSlabs = 2;
+    // Stored as slabs - 1 (2 = 3 slabs, 3 = 4 slabs).
+    private const int DefaultTotalSlabs = 3;
 
-    /// <summary>Rebuilds the foreground, rebuilds the mask for every page the foreground changed, and sets the
-    /// slab count, returning the archive and <c>MAIN.EXE</c> this produces without touching either file.</summary>
-    public static (byte[] Archive, byte[] MainExe) Build(SlabSources sources, byte[] strip)
+    /// <summary>Rebuilds the changed foreground and mask pages and updates the slab count without writing to disk.</summary>
+    public static (byte[] Archive, byte[] MainExe) Build(SlabSources sources, byte[] strip, int totalSlabs = DefaultTotalSlabs)
     {
         var fgEntry = Entry(sources.Entries, CreditsForeground);
         var maskEntry = Entry(sources.Entries, CreditsMask);
@@ -69,7 +68,7 @@ internal static class SlabWriter
 
         var mainExe = (byte[])sources.MainExe.Clone();
         int slabCountAt = sources.Layout.DGroup(SlabCountTable + (CreditsScreenIndex * 2));
-        mainExe[slabCountAt] = ThreeSlabs;
+        mainExe[slabCountAt] = (byte)(totalSlabs - 1);
         mainExe[slabCountAt + 1] = 0;
 
         return (archive, mainExe);

@@ -115,4 +115,48 @@ public class SlabNotesTests
 
         Assert.Throws<ArgumentException>(() => SlabNotes.Paint(strip, font, 1, Wording with { Heading = "café" }, Lines));
     }
+
+    [Fact]
+    public void ModsSlabPaintsAmberHeadingWhiteNameAndGraySummaryWithNoFooter()
+    {
+        var font = Font();
+        var strip = new byte[Width * 200];
+
+        SlabNotes.PaintMods(strip, font, 1, "H", [("L", "M")]);
+
+        int titlePen = Center - (font.TextWidth("H"u8) >> 1);
+        Assert.Equal(GameFont.BrightRamp(5)[6], strip[((SlabNotes.TitleRow + 2) * Width) + titlePen + 4]);
+
+        int left = Center - (font.TextWidth("M"u8) >> 1);
+        Assert.Equal(GameFont.Ramp(0)[7], strip[((SlabNotes.ListRow + 1) * Width) + left + 3]);
+        Assert.Equal(GameFont.Ramp(1)[8], strip[((SlabNotes.ListRow + SlabNotes.Leading + 5) * Width) + left + 9]);
+
+        for (int x = 0; x < Width; x++)
+            Assert.Equal(0, strip[(SlabNotes.NameRow * Width) + x]);
+    }
+
+    [Fact]
+    public void ModsSlabSeparatesConsecutiveModsByModGap()
+    {
+        var font = Font();
+        var strip = new byte[Width * 200];
+
+        SlabNotes.PaintMods(strip, font, 1, "H", [("L", "M"), ("L", "M")]);
+
+        int left = Center - (font.TextWidth("M"u8) >> 1);
+        int secondModRow = SlabNotes.ListRow + (SlabNotes.Leading * 2) + SlabNotes.ModGap;
+        Assert.Equal(GameFont.Ramp(0)[7], strip[((secondModRow + 1) * Width) + left + 3]);
+        Assert.Equal(GameFont.Ramp(1)[8], strip[((secondModRow + SlabNotes.Leading + 5) * Width) + left + 9]);
+    }
+
+    [Fact]
+    public void ModsSlabRefusesSummaryWiderThanTheStone()
+    {
+        var font = GameFontBuilder.With((Code: (byte)'W', Width: 11, Height: 5, Ink: 1));
+        var strip = new byte[Width * 200];
+
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            SlabNotes.PaintMods(strip, font, 1, "W", [("W", new string('W', 40))]));
+        Assert.Contains("exceeding", ex.Message);
+    }
 }

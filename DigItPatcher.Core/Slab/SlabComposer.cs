@@ -1,5 +1,6 @@
 using DigItPatcher.Core.Fixes;
 using DigItPatcher.Core.Install;
+using DigItPatcher.Core.Mods;
 
 namespace DigItPatcher.Core.Slab;
 
@@ -13,11 +14,17 @@ public sealed record SlabRefusal(string Reason);
 /// file itself.</summary>
 public static class SlabComposer
 {
-    private const int TargetSlab = 3;
+    private const int PatchNotesSlab = 3;
+    private const int ModsSlab = 4;
 
     /// <summary>Composes the credits screen's third slab out of <paramref name="fixes"/>' own words, or refuses.</summary>
     public static bool TryCompose(GameInstall install, AppIdentity identity, IReadOnlyList<IFix> fixes,
         out SlabComposition? composition, out SlabRefusal? refusal)
+        => TryCompose(install, identity, fixes, [], out composition, out refusal);
+
+    /// <summary>Composes the patch-notes slab and an optional mods slab when <paramref name="mods"/> is non-empty.</summary>
+    public static bool TryCompose(GameInstall install, AppIdentity identity, IReadOnlyList<IFix> fixes,
+        IReadOnlyList<IMod> mods, out SlabComposition? composition, out SlabRefusal? refusal)
     {
         composition = null;
 
@@ -27,13 +34,21 @@ public static class SlabComposer
             return false;
         }
 
-        var blank = SlabBlank.Derive(sources!.Art, sources.Donor, sources.Palette);
+        bool includeModsSlab = mods.Count > 0;
+        var blank = SlabBlank.Derive(sources!.Art, sources.Donor, sources.Palette, includeModsSlab);
         var wording = SlabWordingText.Embedded().Resolve(identity, PatchVersionText.Embedded().Version);
-        var lines = fixes.Select(fix => FixText.For(fix.Id).SlabLine).ToList();
+        var fixLines = fixes.Select(fix => FixText.For(fix.Id).SlabLine).ToList();
+        var modEntries = mods.Select(mod =>
+        {
+            var text = ModText.For(mod.Id);
+            return (text.Name, text.SlabLine);
+        }).ToList();
 
         try
         {
-            SlabNotes.Paint(blank, sources.Font, TargetSlab, wording, lines);
+            SlabNotes.Paint(blank, sources.Font, PatchNotesSlab, wording, fixLines);
+            if (includeModsSlab)
+                SlabNotes.PaintMods(blank, sources.Font, ModsSlab, wording.ModsHeading, modEntries);
         }
         catch (InvalidOperationException ex)
         {
@@ -42,7 +57,7 @@ public static class SlabComposer
             return false;
         }
 
-        var (archive, mainExe) = SlabWriter.Build(sources, blank);
+        var (archive, mainExe) = SlabWriter.Build(sources, blank, includeModsSlab ? ModsSlab : PatchNotesSlab);
         composition = new SlabComposition(archive, mainExe);
         refusal = null;
         return true;

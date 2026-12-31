@@ -14,7 +14,7 @@
 
         <TextBlock TextWrapping="Wrap" FontSize="13" LineHeight="19" Margin="0,16,0,0"
                    Foreground="{DynamicResource PrimaryTextBrush}"
-                   Text="Repairs a damaged copy of Dig It! and fixes bugs in the original version." />
+                   Text="Repairs a damaged copy of Dig It!, fixes bugs in the original version, and applies optional mods." />
 
         <TextBlock FontSize="13" LineHeight="19" Margin="0,16,0,0"
                    Foreground="{DynamicResource PrimaryTextBrush}">

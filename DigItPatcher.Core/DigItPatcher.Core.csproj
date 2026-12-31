@@ -10,6 +10,7 @@
     <EmbeddedResource Include="Install/Content/releases.json" />
     <EmbeddedResource Include="Content/*.txt" />
     <EmbeddedResource Include="Fixes/Content/*.txt" />
+    <EmbeddedResource Include="Mods/Content/*.txt" />
     <EmbeddedResource Include="Slab/Content/*.txt" />
     <EmbeddedResource Include="MenuLine/Content/*.txt" />
   </ItemGroup>

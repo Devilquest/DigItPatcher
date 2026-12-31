@@ -10,7 +10,7 @@ using Microsoft.Win32;
 
 namespace DigItPatcher.App.ViewModels;
 
-/// <summary>State of the main window: the folder, the two sections, the buttons, and the log.</summary>
+/// <summary>State of the main window: the folder, the operation sections, the buttons, and the log.</summary>
 internal sealed partial class MainViewModel : ObservableObject
 {
     private readonly AppIdentity _identity;
@@ -74,9 +74,15 @@ internal sealed partial class MainViewModel : ObservableObject
 
     public ObservableCollection<FixRowViewModel> Rows { get; } = [];
 
+    public ObservableCollection<ModRowViewModel> ModRows { get; } = [];
+
     public ObservableCollection<LogEntry> Log { get; } = [];
 
     public bool HasFolder => !string.IsNullOrEmpty(FolderPath);
+
+    public bool HasMods => ModRows.Count > 0;
+
+    public bool AnyModSelectable => ModRows.Any(mod => mod.CanSelect);
 
     public string IdentityLine => $"{_identity.Product} {_identity.Version}";
 
@@ -87,7 +93,20 @@ internal sealed partial class MainViewModel : ObservableObject
     public bool LogIsEmpty => Log.Count == 0;
 
     /// <summary>Whether a run would do anything, which is what the copy allows and the user has left ticked.</summary>
-    public bool CanApply => IsIdle && ((RepairOffered && RepairChecked) || (FixesPending && FixesChecked));
+    public bool CanApply => IsIdle && (
+        (RepairOffered && RepairChecked)
+        || (FixesPending && FixesChecked)
+        || ModRows.Any(mod => mod.CanSelect && mod.IsChecked));
+
+    private bool BugFixesAvailableForMods => (_lastScan?.AlreadyFixed ?? false) || (FixesOffered && FixesChecked);
+
+    partial void OnFixesCheckedChanged(bool value)
+    {
+        bool available = BugFixesAvailableForMods;
+        foreach (var mod in ModRows) mod.BugFixesAvailable = available;
+        OnPropertyChanged(nameof(AnyModSelectable));
+        OnPropertyChanged(nameof(CanApply));
+    }
 
     /// <summary>Whether the window is between jobs, which is when its controls answer.</summary>
     public bool IsIdle => !IsBusy;
@@ -122,7 +141,8 @@ internal sealed partial class MainViewModel : ObservableObject
 
         var install = _install;
         var scan = _lastScan;
-        var plan = PatchPlan.From(scan, RepairChecked, FixesChecked);
+        var selectedMods = ModRows.Where(mod => mod.CanSelect && mod.IsChecked).Select(mod => mod.Id).ToList();
+        var plan = PatchPlan.From(scan, RepairChecked, FixesChecked, selectedMods);
 
         var line = new LogEntry(LogLevel.Info, Wording.ApplyingLine(plan));
         Log.Add(line);
@@ -244,6 +264,24 @@ internal sealed partial class MainViewModel : ObservableObject
         Rows.Clear();
         foreach (var fix in scan.Fixes) Rows.Add(new FixRowViewModel(fix));
 
+        ModRows.Clear();
+        bool bugFixesAvailable = scan.AlreadyFixed || (scan.FixesOffered && FixesChecked);
+        foreach (var mod in scan.Mods)
+        {
+            var row = new ModRowViewModel(mod, bugFixesAvailable);
+            row.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(ModRowViewModel.CanSelect))
+                    OnPropertyChanged(nameof(AnyModSelectable));
+                if (args.PropertyName is nameof(ModRowViewModel.IsChecked) or nameof(ModRowViewModel.CanSelect))
+                    OnPropertyChanged(nameof(CanApply));
+            };
+            ModRows.Add(row);
+        }
+
+        OnPropertyChanged(nameof(HasMods));
+        OnPropertyChanged(nameof(AnyModSelectable));
+        OnPropertyChanged(nameof(CanApply));
         BackupExists = BackupSet.Exists(install);
     }
 }
