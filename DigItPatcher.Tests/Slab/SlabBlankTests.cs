@@ -32,6 +32,19 @@ public class SlabBlankTests
         Assert.Equal(clean, second);
     }
 
+    [RequiresGameFact]
+    public void FourSlabDerivationIsByteForByteIdenticalWhenReDerived()
+    {
+        var art = LoadStrip("SLB01F.MPF");
+        var donor = LoadStrip("SLB00F.MPF");
+        var palette = LoadPalette("SLB01.PAL");
+
+        var first = SlabBlank.Derive(art, donor, palette, includeModsSlab: true);
+        var second = SlabBlank.Derive((byte[])first.Clone(), donor, palette, includeModsSlab: true);
+
+        Assert.Equal(first, second);
+    }
+
     private static byte[] Derive()
     {
         var art = LoadStrip("SLB01F.MPF");

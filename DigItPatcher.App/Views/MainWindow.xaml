@@ -7,7 +7,7 @@
         Title="Dig It! Patcher"
         Icon="/Assets/AppIcon.ico"
         Width="620" MinWidth="620" MaxWidth="620"
-        Height="540" MinHeight="540" MaxHeight="750"
+        Height="590" MinHeight="590" MaxHeight="800"
         WindowStyle="SingleBorderWindow"
         WindowStartupLocation="CenterScreen"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
@@ -125,6 +125,9 @@
                                         <DataTrigger Binding="{Binding RepairChecked}" Value="False">
                                             <Setter Property="Opacity" Value="{StaticResource UncheckedSectionOpacity}" />
                                         </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                                            <Setter Property="Opacity" Value="{StaticResource UncheckedSectionOpacity}" />
+                                        </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </TextBlock.Style>
@@ -146,6 +149,9 @@
                                 <Style TargetType="ItemsControl">
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding FixesChecked}" Value="False">
+                                            <Setter Property="Opacity" Value="{StaticResource UncheckedSectionOpacity}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsBusy}" Value="True">
                                             <Setter Property="Opacity" Value="{StaticResource UncheckedSectionOpacity}" />
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -204,6 +210,109 @@
                                                 </Style>
                                             </TextBlock.Style>
                                         </TextBlock>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Text="Mods" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource PrimaryTextBrush}"
+                                   Margin="0,18,0,0"
+                                   Visibility="{Binding HasMods, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding AnyModSelectable}" Value="False">
+                                            <Setter Property="Opacity" Value="{StaticResource UncheckedSectionOpacity}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                                            <Setter Property="Opacity" Value="{StaticResource UncheckedSectionOpacity}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
+                        <ItemsControl ItemsSource="{Binding ModRows}" Margin="24,6,0,0"
+                                      Visibility="{Binding HasMods, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:ModRowViewModel}">
+                                    <StackPanel Orientation="Horizontal" Margin="0,5,0,5">
+
+                                        <CheckBox Content="{Binding Name}" FontSize="12"
+                                                  VerticalAlignment="Center"
+                                                  Foreground="{DynamicResource PrimaryTextBrush}"
+                                                  IsChecked="{Binding IsChecked}">
+                                            <CheckBox.IsEnabled>
+                                                <MultiBinding Converter="{StaticResource AllTrueConverter}">
+                                                    <Binding Path="CanSelect" />
+                                                    <Binding Path="DataContext.IsIdle" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                                </MultiBinding>
+                                            </CheckBox.IsEnabled>
+                                        </CheckBox>
+
+                                        <StackPanel Orientation="Horizontal">
+                                            <StackPanel.Style>
+                                                <Style TargetType="StackPanel">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding CanSelect}" Value="False">
+                                                            <Setter Property="Opacity" Value="{StaticResource UncheckedSectionOpacity}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding DataContext.IsBusy, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                            <Setter Property="Opacity" Value="{StaticResource UncheckedSectionOpacity}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </StackPanel.Style>
+
+                                            <Button Margin="8,0,0,0"
+                                                    Style="{StaticResource InfoButtonStyle}"
+                                                    Click="InfoButton_Click"
+                                                    GotKeyboardFocus="InfoButton_GotKeyboardFocus"
+                                                    LostKeyboardFocus="InfoButton_LostKeyboardFocus"
+                                                    ToolTipService.InitialShowDelay="200"
+                                                    ToolTipService.BetweenShowDelay="0"
+                                                    ToolTipService.ShowDuration="120000"
+                                                    ToolTipService.Placement="Custom"
+                                                    ToolTipOpening="InfoButton_ToolTipOpening">
+                                                <Button.ToolTip>
+                                                    <ToolTip Style="{StaticResource ExplanationToolTipStyle}"
+                                                             Placement="Custom" HorizontalOffset="0" VerticalOffset="6">
+                                                        <StackPanel MaxWidth="400">
+                                                            <TextBlock Text="Overview" Style="{StaticResource ExplanationHeadingStyle}" Margin="0,0,0,2" />
+                                                            <TextBlock Text="{Binding Overview}" Style="{StaticResource ExplanationBodyStyle}" />
+                                                            <TextBlock Text="What It Adds" Style="{StaticResource ExplanationHeadingStyle}" />
+                                                            <TextBlock Text="{Binding WhatItAdds}" Style="{StaticResource ExplanationBodyStyle}" />
+                                                            <TextBlock Text="Compatibility" Style="{StaticResource ExplanationHeadingStyle}" />
+                                                            <TextBlock Text="{Binding Compatibility}" Style="{StaticResource ExplanationBodyStyle}" />
+                                                        </StackPanel>
+                                                    </ToolTip>
+                                                </Button.ToolTip>
+                                            </Button>
+
+                                            <TextBlock Text="{Binding StateText}" FontSize="12"
+                                                       VerticalAlignment="Center" Margin="14,0,0,0">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsRequiresBugFixes}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Outcome}" Value="AlreadyApplied">
+                                                                <Setter Property="Foreground" Value="{DynamicResource StateOkBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Outcome}" Value="NotAvailable">
+                                                                <Setter Property="Foreground" Value="{DynamicResource StateAttentionBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Outcome}" Value="UnexpectedBytes">
+                                                                <Setter Property="Foreground" Value="{DynamicResource StateAlarmBrush}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </StackPanel>
                                     </StackPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

@@ -2,8 +2,7 @@ using DigItPatcher.Core.Formats;
 
 namespace DigItPatcher.Core.Slab;
 
-/// <summary>Derives a blank third slab for the Credits screen out of its own second slab and a donor
-/// screen, erasing every trace of the game's own artwork and closing the gaps with its own stone.</summary>
+/// <summary>Derives blank extra slabs for the Credits screen from its second slab and a donor screen.</summary>
 internal static class SlabBlank
 {
     private const int Width = FrameCodec.Width;
@@ -42,31 +41,30 @@ internal static class SlabBlank
 
     private static readonly (int Dx, int Dy)[] Orthogonal = [(-1, 0), (1, 0), (0, -1), (0, 1)];
 
-    /// <summary>Derives a 320x1600 strip with the third slab blank.</summary>
+    /// <summary>Derives a 320x1600 strip with the third slab blank, plus an optional blank fourth slab.</summary>
     /// <param name="art">The target screen's foreground plane, decoded whole.</param>
     /// <param name="donor">The donor screen's foreground plane, decoded whole, same shape as <paramref name="art"/>.</param>
     /// <param name="palette">The palette both planes are expressed in.</param>
-    public static byte[] Derive(byte[] art, byte[] donor, (byte R, byte G, byte B)[] palette)
+    /// <param name="includeModsSlab">When true, appends a fourth closed-bottom slab and punches rope holes into slab 3.</param>
+    public static byte[] Derive(byte[] art, byte[] donor, (byte R, byte G, byte B)[] palette, bool includeModsSlab = false)
     {
         var pal = palette;
         var outArt = (byte[])art.Clone();
         int top = SrcTop + Shift, bottom = SrcBot + Shift;
 
-        // 1. the copy. A copy that already carries a slab of ours has holes already punched into slab 2's
-        // rows, so from HoleTop down the columns the holes occupy are read back from the slab this tool put
-        // there last time instead of from slab 2's now-holed stone.
-        bool done = false;
-        for (int y = top; y < bottom && !done; y++)
-            for (int x = 0; x < Width; x++)
-                if (outArt[(y * Width) + x] != 0) { done = true; break; }
+        // 1. the copy. On an already-patched copy, slab 2 (and slab 3 on a 4-slab copy) carries rope holes,
+        // so closed-bottom rows from HoleTop down are recovered from the last existing slab.
+        int recoverShift = HasPixels(outArt, top + Shift, bottom + Shift)
+            ? 2 * Shift
+            : (HasPixels(outArt, top, bottom) ? Shift : 0);
 
         var holed = HoleColumns();
         for (int y = SrcTop; y < SrcBot; y++)
         {
-            bool recover = done && y >= HoleTop;
+            bool recover = recoverShift > 0 && y >= HoleTop;
             for (int x = 0; x < Width; x++)
             {
-                int source = recover && holed.Contains(x) ? y + Shift : y;
+                int source = recover && holed.Contains(x) ? y + recoverShift : y;
                 outArt[((y + Shift) * Width) + x] = art[(source * Width) + x];
             }
         }
@@ -116,7 +114,27 @@ internal static class SlabBlank
 
         ClosePatch(outArt, patch, inside, depths, keep, top, bottom);
 
+        if (includeModsSlab)
+        {
+            // Copy slab 3 to slab 4 before punching rope holes into slab 3.
+            for (int y = top; y < bottom; y++)
+                for (int x = 0; x < Width; x++)
+                    outArt[((y + Shift) * Width) + x] = outArt[(y * Width) + x];
+
+            for (int y = HoleTop; y < HoleBot; y++)
+                foreach (int x in holed)
+                    outArt[((y + Shift) * Width) + x] = donor[(y * Width) + x];
+        }
+
         return outArt;
+    }
+
+    private static bool HasPixels(byte[] strip, int top, int bottom)
+    {
+        for (int y = top; y < bottom; y++)
+            for (int x = 0; x < Width; x++)
+                if (strip[(y * Width) + x] != 0) return true;
+        return false;
     }
 
     private static HashSet<int> HoleColumns()

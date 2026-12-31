@@ -145,14 +145,26 @@ public class SlabSourcesTests : IDisposable
     }
 
     [Theory]
-    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
     [InlineData(3)]
+    public void ValidSlabCountsPassTheGuard(int slabCount)
+    {
+        var install = InstallHolding(ValidArchive(), ValidMainExe(slabCount));
+
+        Assert.True(SlabSources.Verify(install, out _, out var reason));
+        Assert.Null(reason);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
     public void AnUnrecognizedSlabCountIsRefused(int slabCount)
     {
         var install = InstallHolding(ValidArchive(), ValidMainExe(slabCount));
 
         Assert.False(SlabSources.Verify(install, out _, out var reason));
-        Assert.Contains("not 1 or 2", reason);
+        Assert.Contains("not 1, 2, or 3", reason);
     }
 
     [RequiresGameFact(GameNeeds.SupportedBuild)]

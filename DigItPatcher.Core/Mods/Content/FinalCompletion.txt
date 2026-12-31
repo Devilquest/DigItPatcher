@@ -1,0 +1,14 @@
+# Name
+Final Completion
+
+# Overview
+Adds a completion summary to the ending sequence, records the final boss, and saves the finished game at 100%.
+
+# What It Adds
+Displays the final completion percentage and completed level count on the first ending slide, showing "Game Complete!" at 100%. Defeating the final boss marks it completed, auto-saves the active slot at the Underworld entrance cave so reloading shows "Game Complete" on the Load Game screen with all worlds reachable, and enables the completed signpost on the boss door.
+
+# Compatibility
+Requires Bug Fixes so every level is counted individually up to 100%. Modifies only MAIN.EXE and leaves all original archive files untouched.
+
+# Slab Line
+- Ending completion & 100% save

@@ -2,7 +2,7 @@
 
 # Dig It! Patcher
 
-**Repairs a damaged copy of Dig It! and fixes bugs in the original version.**
+**Repairs a damaged copy of Dig It!, fixes bugs in the original version, and applies optional mods.**
 
 [![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](#changelog)
 [![License: MIT](https://img.shields.io/badge/License-MIT-f59e0b.svg)](LICENSE)
@@ -27,6 +27,7 @@
 ### Technical Deep Dive
 - [Getting Started](#getting-started)
 - [Known Bugs and Damage](#known-bugs-and-damage)
+- [Optional Mods](#optional-mods)
 - [Architecture & Technologies](#architecture-and-technologies)
 - [Roadmap](#roadmap)
 - [Credits & Contact](#credits-and-contact)
@@ -38,12 +39,13 @@
 
 ## About the Project
 
-Dig It! Patcher is a Windows desktop application that inspects and repairs an existing copy of **Dig It!** (Pixel Painters Corp., 1996), a 16-bit DOS platformer. It performs two distinct operations:
+Dig It! Patcher is a Windows desktop application that inspects and repairs an existing copy of **Dig It!** (Pixel Painters Corp., 1996), a 16-bit DOS platformer. It performs three distinct operations:
 
 - **Archive Repair**: Certain commercial CD-ROM pressings and community distributions contain corrupted game archives that can cause crashes or corrupted graphics. When the damage consists of displaced data spans, the Patcher reconstructs the original archive structure algorithmically and validates the repaired result against verified retail release checksums.
 - **Engine Bug Fixes**: Corrects two programming bugs identified in the original 1996 retail releases: a volume clamping defect that prevents sound effects from being muted, and a level-completion bitfield calculation error that caps game completion at 42%.
+- **Optional Mods**: Opt-in gameplay and presentation additions kept separate from bug fixes, starting with **Final Completion** (ending completion summary, final boss recording, and 100% auto-save).
 
-These operations are strictly separated. Users can repair archive integrity, apply executable fixes, or perform both operations. Archive repair does not modify the executable or apply any gameplay fixes.
+These operations are strictly separated. Users can repair archive integrity, apply executable fixes, opt into mods, or combine them. Archive repair does not modify the executable or apply any gameplay changes.
 
 *Dig It! © 1996 Pixel Painters Corp. This is an unofficial fan project, not affiliated with or endorsed by Pixel Painters Corp. or any publisher of the game. It redistributes no original game assets: it only modifies an existing copy of the game, always creating a full backup beforehand.*
 
@@ -60,7 +62,8 @@ These operations are strictly separated. Users can repair archive integrity, app
 - **Original engine bug fixes**: Corrects the sound effects volume clamp in `DIGIT.EXE` and the world and substage completion bitfield calculation in `MAIN.EXE`, allowing the game to reach 99% completion.
 - **Pre-write safety checks**: Verifies that expected original bytes are still present at the target offsets before modifying a file. If the file has been changed externally, the operation is aborted without writing.
 - **Automated full backups**: Creates a complete backup under `DigItPatcher_Backup/` before modifying any file, including a detailed text log and a restore function.
-- **Patch identification**: Applying the game bug fixes adds a patch screen to the game's Credits and a version identifier below the main menu copyright line. These markers distinguish patched versions from the original game.
+- **Optional mods**: Applies individually selectable gameplay and presentation mods separately from the bug-fix set, starting with **Final Completion**.
+- **Patch identification**: Applying bug fixes adds a patch notes slab to the game's Credits and a version identifier below the main menu copyright line; applying mods adds a `Mods` slab to the Credits and appends active mod names to the main menu line.
 - **Clean repair mode**: Repairs archive damage without adding patch information, producing files that are byte-identical to the corresponding original clean files.
 - **Offline execution**: Executes locally with no network connections, telemetry, or external configuration files.
 
@@ -69,14 +72,14 @@ These operations are strictly separated. Users can repair archive integrity, app
 ## How it Works
 
 1. **Select the game folder**: Place the executable in the game folder for automatic detection, or select `Browse...`. Valid folders contain `.XRS` archives or a nested `DIGIT/` folder.
-2. **Review diagnostics**: Inspect the scan results reporting the detected release, file integrity, repairable damage, and the status of available bug fixes.
-3. **Select operations**: Choose whether to repair archive damage, apply the game bug fixes, or perform both. Archive repair is available only when repairable damage is detected.
-4. **Apply changes**: Run the selected operations. A full backup is created beforehand, and patch notices are added when bug fixes are applied.
+2. **Review diagnostics**: Inspect the scan results reporting the detected release, file integrity, repairable damage, and the status of available bug fixes and optional mods.
+3. **Select operations**: Choose whether to repair archive damage, apply bug fixes, enable optional mods, or combine them. Archive repair is available only when repairable damage is detected, and mods that depend on bug fixes enable only when bug fixes are applied or selected.
+4. **Apply changes**: Run the selected operations. A full backup is created beforehand, and patch notices are added when bug fixes or mods are applied.
 5. **Restore if needed**: Select `Restore Backup` to overwrite the game folder with the original files from the backup directory.
 
 ### In-Game Patch Notices
 
-Applying the game bug fixes adds a patch notes slab to the in-game Credits and a version identifier below the main menu copyright line. These markers distinguish patched versions from the original game.
+Applying bug fixes adds a patch notes slab to the in-game Credits and a version identifier below the main menu copyright line. Applying optional mods adds a `Mods` slab to the Credits and appends active mod names to the main menu line. These markers distinguish modified versions from the original game.
 
 <div align="center">
   <img src="docs/images/patch-notes.png" alt="The game's Credits screen showing the patch notes slab" width="640" />
@@ -285,6 +288,21 @@ Because the original data is destroyed and not present elsewhere in the file, th
 
 ---
 
+## Optional Mods
+
+Optional mods are opt-in additions kept separate from the bug-fix set, which remains all-or-nothing and keeps the completion fix at 99%. Active mods are listed on an additional Credits slab (`Mods`) and appended to the main menu version line (`DIG IT! BUG FIXES 1.0 + FINAL COMPLETION`).
+
+### Final Completion
+
+**Requires Bug Fixes.** Modifies only `MAIN.EXE` by relocating an extended code segment to sector-aligned EOF, leaving all original `.XRS` archives untouched:
+
+- **Ending completion summary**: Displays the final completion percentage and completed level count on the first ending slide, showing `Game Complete!` at 100%.
+- **Final boss recording and 100% auto-save**: Marks the final boss as completed upon defeat and auto-saves the active slot so the Load Game screen shows `Game Complete` at 100%.
+- **Underworld return save position**: Saves the slot at the Underworld entrance cave (*Connection Cave: Spurkasaur Lair*) rather than inside Spurkasaur Lair, keeping all four worlds reachable on reload.
+- **Boss door completed signpost**: Displays the completed signpost at the Spurkasaur Lair boss door once the final boss is defeated.
+
+---
+
 ## Architecture & Technologies <a id="architecture-and-technologies"></a>
 
 ### Tech Stack
@@ -305,15 +323,16 @@ Because the original data is destroyed and not present elsewhere in the file, th
 
 ```text
 .
-├── DigItPatcher.Core/           Repair algorithms, binary fixes, backup management
-│   ├── Content/                 Embedded release list and per-fix explanation text
-│   ├── Fixes/                   IFix interface and binary patch definitions
+├── DigItPatcher.Core/           Repair algorithms, binary fixes, optional mods, backup management
+│   ├── Content/                 Embedded patch version metadata
+│   ├── Fixes/                   IFix interface, binary patch definitions, and embedded fix wording
 │   ├── Formats/                 .XRS archive parser, NE segment table, and frame codecs
-│   ├── Install/                 File hashing, backup management, and release catalog
-│   ├── MenuLine/                Main menu version-line compositor
-│   ├── Patching/                Diagnostic scanner, repair runner, verification
+│   ├── Install/                 File hashing, backup management, and embedded release catalog
+│   ├── MenuLine/                Main menu version and mod line compositor
+│   ├── Mods/                    IMod contract, NE segment 2 relocator, and Final Completion mod
+│   ├── Patching/                Diagnostic scanner, patch runner, and verification
 │   ├── Repairs/                 IRepair interface and displaced span algorithm
-│   ├── Slab/                    Credits patch-notes slab compositor
+│   ├── Slab/                    Credits patch-notes and mods slab compositor
 │   └── Text/                    Patch version text formatter
 ├── DigItPatcher.App/            WPF desktop interface
 │   ├── Assets/                  Application icon
@@ -329,7 +348,7 @@ Because the original data is destroyed and not present elsewhere in the file, th
 - **Pre-write backup**: Before any write operation, all files scheduled for modification are backed up to `DigItPatcher_Backup/`.
 - **Pre-write verification**: Binary patches check expected original bytes at target offsets before writing.
 - **Strict repair validation**: Archive repairs are saved only when the reconstructed file matches the verified clean SHA-256 checksum.
-- **Execution ordering**: Archive repairs are applied first, followed by executable bug fixes and patch identification markers.
+- **Execution ordering**: Archive repairs are applied first, followed by executable bug fixes, optional mods, and patch identification markers.
 
 ---
 
@@ -339,7 +358,7 @@ Version 1.0.0 provides complete support for release identification, archive repa
 
 Future roadmap considerations:
 
-- [ ] **Gameplay modifications**: Support for non-standard gameplay modifications, separate from historical bug fixes.
+- [x] **Optional mods**: Support for opt-in mods kept separate from historical bug fixes, starting with **Final Completion**.
 
 ---
 

@@ -9,6 +9,9 @@ public enum DiscrepancyKind
     /// <summary>A fix the run applied does not read back as applied.</summary>
     FixNotReadBack,
 
+    /// <summary>A mod the run applied does not read back as applied.</summary>
+    ModNotReadBack,
+
     /// <summary>A file the run repaired does not read back as a clean, undamaged copy.</summary>
     RepairNotReadBack,
 
@@ -54,6 +57,15 @@ public static class RunVerification
             var read = after.Fixes.FirstOrDefault(scan => scan.Fix.Id == fix.Id);
             if (read is null || read.Outcome != FixOutcome.AlreadyFixed)
                 discrepancies.Add(new Discrepancy(fix.TargetFile, DiscrepancyKind.FixNotReadBack));
+        }
+
+        foreach (var mod in plan.Mods)
+        {
+            if (!result.ModsApplied.Contains(mod.Id, StringComparer.OrdinalIgnoreCase)) continue;
+
+            var read = after.Mods.FirstOrDefault(scan => scan.Mod.Id == mod.Id);
+            if (read is null || read.Outcome != ModOutcome.AlreadyApplied)
+                discrepancies.Add(new Discrepancy(mod.TargetFile, DiscrepancyKind.ModNotReadBack));
         }
 
         foreach (var file in before.Files)

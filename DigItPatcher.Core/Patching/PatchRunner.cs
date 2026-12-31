@@ -2,13 +2,13 @@ using System.Security.Cryptography;
 using DigItPatcher.Core.Fixes;
 using DigItPatcher.Core.Install;
 using DigItPatcher.Core.MenuLine;
+using DigItPatcher.Core.Mods;
 using DigItPatcher.Core.Repairs;
 using DigItPatcher.Core.Slab;
 
 namespace DigItPatcher.Core.Patching;
 
-/// <summary>What a run produced: the files it put back, the ones it could not, the ones it patched, whether it
-/// added a slab or a menu line, or why either was left out.</summary>
+/// <summary>What a run produced: repaired files, patched files, applied mods, slab and menu-line outcomes.</summary>
 public sealed record PatchRunResult(
     bool Success,
     IReadOnlyList<string> Repaired,
@@ -18,29 +18,35 @@ public sealed record PatchRunResult(
     bool SlabWritten = false,
     string? SlabRefusalReason = null,
     bool MenuLineWritten = false,
-    string? MenuLineRefusalReason = null);
+    string? MenuLineRefusalReason = null,
+    IReadOnlyList<string>? ModsApplied = null)
+{
+    /// <summary>Identifiers of optional mods applied during this run.</summary>
+    public IReadOnlyList<string> ModsApplied { get; init; } = ModsApplied ?? [];
+}
 
-/// <summary>Runs a plan: backs up its files once, restores what it can prove, applies every fix in it, then
-/// composes a slab and a main menu line from the fixes the copy ends up carrying.</summary>
+/// <summary>Executes a patch plan: backs up targets, applies repairs, fixes, and mods, then composes the credits slabs and main menu line.</summary>
 public sealed class PatchRunner
 {
     private readonly ReleaseCatalog _catalog;
     private readonly IReadOnlyList<IRepair> _repairs;
     private readonly IReadOnlyList<IFix> _fixes;
+    private readonly IReadOnlyList<IMod> _mods;
 
-    /// <summary>A runner over the tool's own release list, repair set, and fix set.</summary>
-    public PatchRunner() : this(ReleaseCatalog.Embedded, RepairCatalog.All, FixCatalog.All) { }
+    /// <summary>A runner over the tool's own release list, repair set, fix set, and mod set.</summary>
+    public PatchRunner() : this(ReleaseCatalog.Embedded, RepairCatalog.All, FixCatalog.All, ModCatalog.All) { }
 
-    /// <summary>A runner over a release list, repair set, and fix set supplied by the caller.</summary>
-    public PatchRunner(ReleaseCatalog catalog, IReadOnlyList<IRepair> repairs, IReadOnlyList<IFix>? fixes = null)
+    /// <summary>A runner over a release list, repair set, fix set, and mod set supplied by the caller.</summary>
+    public PatchRunner(ReleaseCatalog catalog, IReadOnlyList<IRepair> repairs, IReadOnlyList<IFix>? fixes = null,
+        IReadOnlyList<IMod>? mods = null)
     {
         _catalog = catalog;
         _repairs = repairs;
         _fixes = fixes ?? FixCatalog.All;
+        _mods = mods ?? ModCatalog.All;
     }
 
-    /// <summary>Confirms every target file can be written, backs up the plan's files, then repairs, fixes, composes
-    /// a slab and composes a menu line.</summary>
+    /// <summary>Verifies write access, backs up targets, and runs the planned repairs, fixes, mods, and in-game notices.</summary>
     /// <param name="identity">Composed into the slab; a run with none never attempts one, whatever the plan carries.</param>
     /// <param name="token">Watched while candidates are being searched for, and not once writing has started.</param>
     public PatchRunResult Run(GameInstall install, PatchPlan plan, KnownBuild? build, AppIdentity? identity = null, CancellationToken token = default)
@@ -64,15 +70,14 @@ public sealed class PatchRunner
             else proved.Add((finding.FileName, candidate));
         }
 
-        if (proved.Count == 0 && plan.Fixes.Count == 0)
+        if (proved.Count == 0 && plan.Fixes.Count == 0 && plan.Mods.Count == 0)
         {
             return new PatchRunResult(true, [], unrepaired, [], null);
         }
 
         BackupSet.EnsureCovers(install, plan.FilesToBackup);
 
-        // Repaired files are written before fixes so a fix is always applied on top of the file it was worked out
-        // against, never the other way round.
+        // Repaired files are written before fixes, and fixes before mods, so each step reads the verified state of the previous one.
         var repaired = new List<string>();
         foreach (var (fileName, contents) in proved)
         {
@@ -85,37 +90,51 @@ public sealed class PatchRunner
         {
             using var stream = install.OpenReadWrite(fix.TargetFile);
             fix.Apply(stream);
-            written.Add(fix.TargetFile);
+            if (!written.Contains(fix.TargetFile, StringComparer.OrdinalIgnoreCase)) written.Add(fix.TargetFile);
         }
+
+        var modsApplied = new List<string>();
+        foreach (var mod in plan.Mods)
+        {
+            mod.Apply(install);
+            if (!written.Contains(mod.TargetFile, StringComparer.OrdinalIgnoreCase)) written.Add(mod.TargetFile);
+            modsApplied.Add(mod.Id);
+        }
+
+        bool writesNotes = plan.Fixes.Count > 0 || plan.Mods.Count > 0;
+        var activeModsOnDisk = writesNotes
+            ? _mods.Where(mod => mod.GetState(install) == ModState.Applied).ToList()
+            : [];
 
         bool slabWritten = false;
         string? slabRefusalReason = null;
-        if (plan.Fixes.Count > 0 && identity is not null)
+        if (writesNotes && identity is not null)
         {
-            (slabWritten, slabRefusalReason) = ComposeSlab(install, identity, written);
+            (slabWritten, slabRefusalReason) = ComposeSlab(install, identity, activeModsOnDisk, written);
         }
 
         bool menuLineWritten = false;
         string? menuLineRefusalReason = null;
-        if (plan.Fixes.Count > 0)
+        if (writesNotes)
         {
             // Composed over whatever the install holds now, so it reads the archive the slab above just wrote
             // and appends after it, rather than the two colliding over the same base.
-            (menuLineWritten, menuLineRefusalReason) = ComposeMenuLine(install, written);
+            (menuLineWritten, menuLineRefusalReason) = ComposeMenuLine(install, activeModsOnDisk, written);
         }
 
-        BackupSet.AppendManifestEntry(install, ManifestEntry(plan, build, repaired, slabWritten, menuLineWritten));
+        BackupSet.AppendManifestEntry(install, ManifestEntry(plan, build, repaired, modsApplied, slabWritten, menuLineWritten, activeModsOnDisk.Count > 0));
 
         return new PatchRunResult(true, repaired, unrepaired, written, null,
-            slabWritten, slabRefusalReason, menuLineWritten, menuLineRefusalReason);
+            slabWritten, slabRefusalReason, menuLineWritten, menuLineRefusalReason, modsApplied);
     }
 
-    // The slab lists the fixes the copy now has, not the ones this run happened to change, so every fix's site
-    // is read again after the writes above rather than reused from the plan.
-    private (bool Written, string? RefusalReason) ComposeSlab(GameInstall install, AppIdentity identity, List<string> written)
+    // The slabs list the fixes and mods the copy now has, not only what this run happened to change, so every
+    // fix and mod is read again after the writes above rather than reused from the plan.
+    private (bool Written, string? RefusalReason) ComposeSlab(GameInstall install, AppIdentity identity,
+        IReadOnlyList<IMod> activeMods, List<string> written)
     {
         var patched = _fixes.Where(fix => ReadState(install, fix) == FixState.Patched).ToList();
-        if (!SlabComposer.TryCompose(install, identity, patched, out var composition, out var refusal))
+        if (!SlabComposer.TryCompose(install, identity, patched, activeMods, out var composition, out var refusal))
         {
             return (false, refusal!.Reason);
         }
@@ -127,10 +146,11 @@ public sealed class PatchRunner
         return (true, null);
     }
 
-    // No mod carries a name to append after the patch's version, so the mod list is passed empty.
-    private static (bool Written, string? RefusalReason) ComposeMenuLine(GameInstall install, List<string> written)
+    private static (bool Written, string? RefusalReason) ComposeMenuLine(GameInstall install,
+        IReadOnlyList<IMod> activeMods, List<string> written)
     {
-        if (!MenuLineComposer.TryCompose(install, [], out var composition, out var refusal))
+        var modNames = activeMods.Select(mod => ModText.For(mod.Id).Name).ToList();
+        if (!MenuLineComposer.TryCompose(install, modNames, out var composition, out var refusal))
         {
             return (false, refusal!.Reason);
         }
@@ -173,13 +193,15 @@ public sealed class PatchRunner
 
     private static string Fingerprint(byte[] contents) => Convert.ToHexStringLower(SHA256.HashData(contents));
 
-    private static string ManifestEntry(PatchPlan plan, KnownBuild? build, IReadOnlyList<string> repaired, bool slabWritten, bool menuLineWritten)
+    private static string ManifestEntry(PatchPlan plan, KnownBuild? build, IReadOnlyList<string> repaired,
+        IReadOnlyList<string> modsApplied, bool slabWritten, bool menuLineWritten, bool hasActiveMods)
     {
         var release = build?.Name ?? "an unrecognized copy";
         var did = new List<string>();
         if (repaired.Count > 0) did.Add($"Restored: {string.Join(", ", repaired)}");
         if (plan.Fixes.Count > 0) did.Add($"Applied: {string.Join(", ", plan.Fixes.Select(fix => fix.Id))}");
-        if (slabWritten) did.Add("Added patch notes to the Credits screen");
+        if (modsApplied.Count > 0) did.Add($"Applied mods: {string.Join(", ", modsApplied)}");
+        if (slabWritten) did.Add(hasActiveMods ? "Added patch notes and mods to the Credits screen" : "Added patch notes to the Credits screen");
         if (menuLineWritten) did.Add("Added a bug-fixes line to the main menu");
 
         return $"{DateTime.Now:yyyy-MM-dd HH:mm}: {release}. {string.Join(". ", did)}.";

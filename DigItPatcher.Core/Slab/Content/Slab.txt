@@ -6,3 +6,6 @@ Dig It! Bug Fixes {version} by
 
 # Author
 {author}
+
+# Mods Heading
+Mods

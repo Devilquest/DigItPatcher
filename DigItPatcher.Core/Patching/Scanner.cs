@@ -1,5 +1,6 @@
 using DigItPatcher.Core.Fixes;
 using DigItPatcher.Core.Install;
+using DigItPatcher.Core.Mods;
 using DigItPatcher.Core.Repairs;
 
 namespace DigItPatcher.Core.Patching;
@@ -10,19 +11,22 @@ public sealed class Scanner
     private readonly ReleaseCatalog _catalog;
     private readonly IReadOnlyList<IFix> _fixes;
     private readonly IReadOnlyList<IRepair> _repairs;
+    private readonly IReadOnlyList<IMod> _mods;
 
-    /// <summary>A scanner over the tool's own release list, fix set, and repair set.</summary>
-    public Scanner() : this(ReleaseCatalog.Embedded, FixCatalog.All, RepairCatalog.All) { }
+    /// <summary>A scanner over the tool's own release list, fix set, repair set, and mod set.</summary>
+    public Scanner() : this(ReleaseCatalog.Embedded, FixCatalog.All, RepairCatalog.All, ModCatalog.All) { }
 
-    /// <summary>A scanner over a release list, fix set, and repair set supplied by the caller.</summary>
-    public Scanner(ReleaseCatalog catalog, IReadOnlyList<IFix> fixes, IReadOnlyList<IRepair> repairs)
+    /// <summary>A scanner over a release list, fix set, repair set, and optional mod set supplied by the caller.</summary>
+    public Scanner(ReleaseCatalog catalog, IReadOnlyList<IFix> fixes, IReadOnlyList<IRepair> repairs,
+        IReadOnlyList<IMod>? mods = null)
     {
         _catalog = catalog;
         _fixes = fixes;
         _repairs = repairs;
+        _mods = mods ?? [];
     }
 
-    /// <summary>Fingerprints every shipped file, diagnoses every repair and reads every fix at its own site.</summary>
+    /// <summary>Fingerprints every shipped file, diagnoses every repair, reads every fix site, and reads every mod.</summary>
     public ScanResult Scan(GameInstall install)
     {
         var files = ScanFiles(install);
@@ -38,7 +42,12 @@ public sealed class Scanner
             .Select(read => new FixScan(read.Fix, read.State, OutcomeOf(read.Fix, read.State, build)))
             .ToList();
 
-        return new ScanResult(install.Folder, files, repairs, fixes, build);
+        var mods = _mods
+            .Select(mod => (Mod: mod, State: mod.GetState(install)))
+            .Select(read => new ModScan(read.Mod, read.State, OutcomeOf(read.Mod, read.State, build)))
+            .ToList();
+
+        return new ScanResult(install.Folder, files, repairs, fixes, build, mods);
     }
 
     // Recognizing the contents narrows which target is worth trying and nothing more: a file recorded as carrying
@@ -85,6 +94,15 @@ public sealed class Scanner
         _ when build is not null && !fix.DerivedFor.Contains(build.Id, StringComparer.OrdinalIgnoreCase)
             => FixOutcome.NotAvailable,
         _ => FixOutcome.UnexpectedBytes,
+    };
+
+    private static ModOutcome OutcomeOf(IMod mod, ModState state, KnownBuild? build) => state switch
+    {
+        ModState.Original => ModOutcome.NotApplied,
+        ModState.Applied => ModOutcome.AlreadyApplied,
+        _ when build is not null && !mod.DerivedFor.Contains(build.Id, StringComparer.OrdinalIgnoreCase)
+            => ModOutcome.NotAvailable,
+        _ => ModOutcome.UnexpectedBytes,
     };
 
     // The install-level word is derived from the per-file verdicts, never the other way round: a copy this
