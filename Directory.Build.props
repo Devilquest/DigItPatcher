@@ -3,7 +3,7 @@
   <PropertyGroup>
     <!-- Declared once for App, Core and Tests: Core composes the same version into the game, so two
          projects declaring it independently is the drift this placement prevents. -->
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Product>Dig It! Patcher</Product>
     <Authors>Devilquest</Authors>
     <!-- Off so the informational version stays the plain number a person can read out loud: the SDK
