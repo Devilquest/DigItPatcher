@@ -301,6 +301,10 @@ Optional mods are opt-in additions kept separate from the bug-fix set, which rem
 - **Underworld return save position**: Saves the slot at the Underworld entrance cave (*Connection Cave: Spurkasaur Lair*) rather than inside Spurkasaur Lair, keeping all four worlds reachable on reload.
 - **Boss door completed signpost**: Displays the completed signpost at the Spurkasaur Lair boss door once the final boss is defeated.
 
+<div align="center">
+  <img src="docs/images/final-completion-ending.png" alt="The game's first ending slide showing the Final Completion summary" width="640" />
+</div>
+
 ---
 
 ## Architecture & Technologies <a id="architecture-and-technologies"></a>
